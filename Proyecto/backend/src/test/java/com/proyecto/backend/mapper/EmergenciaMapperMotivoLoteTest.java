@@ -37,10 +37,19 @@ class EmergenciaMapperMotivoLoteTest {
     }
 
     @Test
-    void loteCanceladoSinDecisionMunicipalEsPorFaltaDeRecursos() {
-        var respuesta = mapper.toParaLoteResponse(emergencia(false), Optional.of(lote(EstadoLote.CANCELADO, null)));
+    void loteCanceladoDespuesDeLaValidacionSinDecisionMunicipalEsPorFaltaDeRecursos() {
+        var lote = lote(EstadoLote.CANCELADO, null);
+        lote.setFechaDecisionMunicipal(LocalDateTime.now()); // la deja confirmarSinRecursos
+        var respuesta = mapper.toParaLoteResponse(emergencia(false), Optional.of(lote));
 
         assertThat(respuesta.motivoLoteCancelado()).isEqualTo("SIN_RECURSOS");
+    }
+
+    @Test
+    void loteCanceladoSinValidacionNiDecisionEsPorFaltaDeOfertas() {
+        var respuesta = mapper.toParaLoteResponse(emergencia(false), Optional.of(lote(EstadoLote.CANCELADO, null)));
+
+        assertThat(respuesta.motivoLoteCancelado()).isEqualTo("SIN_OFERTAS");
     }
 
     @Test

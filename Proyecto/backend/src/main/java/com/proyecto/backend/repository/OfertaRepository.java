@@ -15,6 +15,8 @@ public interface OfertaRepository extends JpaRepository<Oferta, Long> {
     @EntityGraph(attributePaths = "ongs")
     List<Oferta> findByLoteId(Long loteId);
 
+    boolean existsByLoteIdAndEstadoNot(Long loteId, com.proyecto.backend.model.EstadoOferta estado);
+
     @Query("select o.lote.id from Oferta o where o.id = :id")
     java.util.Optional<Long> findLoteIdByOfertaId(@Param("id") Long id);
 

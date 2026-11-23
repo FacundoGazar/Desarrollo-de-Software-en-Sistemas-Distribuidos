@@ -115,7 +115,9 @@ export class EmergenciaDetalle implements OnInit {
       case 'FINALIZADO':
         return 'Las actividades del lote de esta emergencia ya finalizaron.';
       case 'CANCELADO':
-        return 'El lote de esta emergencia fue cancelado; el Centro Coordinador Regional puede publicar uno nuevo.';
+        return this.emergencia()?.motivoLoteCancelado === 'SIN_OFERTAS'
+          ? 'La ventana de ofertas del lote venció sin ofertas y el lote se canceló; el Centro Coordinador Regional va a publicar uno nuevo.'
+          : 'El lote de esta emergencia fue cancelado; el Centro Coordinador Regional puede publicar uno nuevo.';
       default:
         return 'El Centro Coordinador Regional todavía no desglosó esta emergencia en un lote de necesidades.';
     }

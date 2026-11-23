@@ -109,7 +109,16 @@ public class LoteService {
         Optional<Lote> ultimoLote =
                 loteRepository.findFirstByEmergenciaIdOrderByIdDesc(emergenciaId);
 
-        if (ultimoLote.isPresent()
+        // Reabrir la convocatoria: si la ventana del lote anterior venció sin ofertas, Bonita devolvió el caso a
+        // "Desglosar" (rama "No" de "¿Tiene 1 o más ofertas?"). Ese lote se cancela y se publica el nuevo.
+        // Se cancela con flush antes de guardar el nuevo por el índice único de un lote no cancelado por emergencia.
+        if (ultimoLote.isPresent() && vencioSinOfertas(ultimoLote.get(), ofertaRepository, LocalDateTime.now())) {
+            Lote anterior = ultimoLote.get();
+            anterior.setEstado(EstadoLote.CANCELADO);
+            loteRepository.saveAndFlush(anterior);
+            log.info("Lote anterior vencido sin ofertas, se cancela para relanzar la convocatoria. emergenciaId={}, loteId={}",
+                    emergenciaId, anterior.getId());
+        } else if (ultimoLote.isPresent()
                 && ultimoLote.get().getEstado() != EstadoLote.CANCELADO) {
 
             log.warn("Publicación rechazada: la emergencia ya tiene un lote activo. emergenciaId={}, loteId={}",
@@ -185,6 +194,17 @@ public class LoteService {
 
         log.info("Tarea de desglose completada. loteId={}, caseId={}, tareaId={}",
                 lote.getId(), caseId, tareaId);
+    }
+
+    /**
+     * Un lote venció sin ofertas si sigue ACTIVO, su ventana ya cerró y no tiene ofertas vigentes
+     * (las eliminadas no cuentan, igual que en el consolidado que pide Bonita).
+     */
+    static boolean vencioSinOfertas(Lote lote, OfertaRepository ofertas, LocalDateTime ahora) {
+        return lote.getEstado() == EstadoLote.ACTIVO
+                && lote.getFechaCierreOfertas() != null
+                && !lote.getFechaCierreOfertas().isAfter(ahora)
+                && !ofertas.existsByLoteIdAndEstadoNot(lote.getId(), EstadoOferta.ELIMINADA);
     }
 
     // Bonita parsea LocalDateTime como ISO con segundos (yyyy-MM-ddTHH:mm:ss)

@@ -22,8 +22,10 @@ con cobertura parcial) y kits de Techo (tiene stock pero el SN no la habilita en
 
 ### Cargar el seed local (destructivo)
 
+En PowerShell el `<` no funciona (y una tubería rompería las tildes), por eso se usa `cmd`:
+
 ```powershell
-docker exec -i postgres_db psql -U postgres -d rescuesync < db/seed/01-reset-y-seed.sql
+cmd /c "docker exec -i postgres_db psql -U postgres -d rescuesync < db\seed\01-reset-y-seed.sql"
 ```
 
 Verificar (tiene que dar 19 filas y 54814 en total):
@@ -59,7 +61,7 @@ estar en la rama que despliega Render (`autoDeployTrigger: commit`).
    y Techo con "Kits de higiene" 200:
 
 ```powershell
-$sn = "https://sistema-nacional-api.onrender.com"
+$sn = "https://sistema-nacional-api-wqib.onrender.com"
 $token = (Invoke-RestMethod -Method Post "$sn/login" -ContentType "application/json" -Body '{"username":"bonita","password":"<BONITA_PASSWORD>"}').token
 $h = @{ Authorization = "Bearer $token" }
 $inv = Invoke-RestMethod "$sn/ongs/inventario?ongIds=1&ongIds=2&ongIds=3&ongIds=4&ongIds=5" -Headers $h
@@ -79,9 +81,9 @@ en vivo, dejar listos de antemano los casos que no necesitan esperar.
 |---|---|---|---|
 | M1 | **Camino feliz** completo | Municipal registra emergencia con 2 actividades. Coordinador publica lote: raciones 600 + agua potable 5000, ventana 2 min. Banco de Alimentos ofrece 600 y 5000. Esperar el timer. Municipal acepta. Las ONG marcan las 2 actividades. Coordinador filtra "Pendientes de validación", escribe la descripción y valida. | Cobertura 100 %. Tras aceptar, las ONG reciben la notificación y la emergencia aparece en "Mis despliegues". Al validar: stock devuelto, oferta y lote FINALIZADOS, notificación de cierre, el caso termina en "Fin Proyecto". |
 | M2 | **Consorcio y niveles** | Lote: paramédicos 25. Cruz Roja (la registra) ofrece 20 y Bomberos 10 en una sola oferta conjunta. | El SN prioriza al especialista: Cruz Roja 20, Bomberos 5 (de los 10 ofrecidos). El municipio ve 25 consolidados sin separar por ONG. |
-| M3 | **Competencia entre ofertas** | Lote: frazadas 450. Registrar en este orden: Cruz Roja 200, Cáritas 150, Techo 300 (ofertas separadas). | Techo (especialista en ABRIGO) 300; después gana la oferta más antigua entre las de apoyo: Cruz Roja 150. La de Cáritas no se aprueba. |
+| M3 | **Competencia entre ofertas** | Lote: frazadas 450. Registrar en este orden: Cruz Roja 200, Cáritas 150, Techo 300 (ofertas separadas). | Techo (especialista en ABRIGO) 300; después gana la oferta más antigua entre las de apoyo: Cruz Roja 150. La de Cáritas no se aprueba. **Si ya se corrió el script**, X1 dejó 50 frazadas de Techo comprometidas: ofrecer Techo 250 (resultado: Techo 250, Cruz Roja 200, Cáritas nada). |
 | M4 | **Cobertura parcial** | Lote: botes de rescate 10. Bomberos ofrece 6. | El SN habilita 6 de 10 y el municipio puede decidir con lo disponible; muestra cantidad habilitada vs. requerida. Aceptar y cerrar el despliegue con lo adjudicado. |
-| M5 | **Sin ofertas** | Lote: raciones 30, ninguna ONG ofrece. Esperar el timer. | La compuerta "¿Tiene 1 o más ofertas?" va por "No" y el caso vuelve a "Desglosar en Lotes Necesidades" del coordinador (relanzar la convocatoria). |
+| M5 | **Sin ofertas** | Lote: raciones 30, ninguna ONG ofrece. Esperar el timer. | La compuerta "¿Tiene 1 o más ofertas?" va por "No" y el caso vuelve a "Desglosar en Lotes Necesidades" del coordinador (relanzar la convocatoria). El lote local queda `ACTIVO` con la ventana vencida; el coordinador ve "La ventana del lote anterior venció sin ofertas" y, al publicar el nuevo (por ejemplo con los mismos ítems), el anterior pasa a `CANCELADO`. |
 | M6 | **Sin recursos (sin certificación)** | Lote: kits de higiene 100. Techo ofrece 100 (su stock local alcanza). | El SN no habilita nada (Techo no tiene nivel SALUD). El conector informa "sin recursos": lote CANCELADO, notificación al municipio y a la ONG, la emergencia queda marcada para volver a registrarla y el caso vuelve a "Registrar emergencia". |
 | M7 | **Rechazo municipal** | Lote: carpas 50, Techo ofrece 50. Con las ofertas validadas el municipio **rechaza**. | El conector libera las reservas en el SN (RECHAZAR), el stock no se descuenta, notificación al municipio, la emergencia se actualiza y reinicia la convocatoria. |
 | M8 | **Versionado y auditoría** | Durante la ventana: una ONG edita su oferta dos veces y elimina otra. Auditor entra a "Ofertas de auditoría". | Historial con CREACION / EDICION / BAJA, usuario y diferencias; el auditor ve también las eliminadas. Fuera de la ventana, editar da error. |
@@ -96,7 +98,7 @@ el proceso reabre al coordinador; sin recursos, vuelve al municipio. Conviene de
 
 ## 3. Casos base ya ejecutados (script)
 
-`db/demo/cargar_casos_demo.py` recorre el proceso real llamando a la API de la app local con la sesión de cada rol, así
+Usar **este** script, no `db/seed/cargar-demo.py` (es una versión anterior). `db/demo/cargar_casos_demo.py` recorre el proceso real llamando a la API de la app local con la sesión de cada rol, así
 que Bonita y el SN lo procesan como en vivo y el dashboard queda con tiempos y estados reales. Solo usa la librería estándar.
 
 ```powershell
@@ -125,6 +127,6 @@ pero para dejar todo limpio entre ensayos: reseed local + `SEED_VERSION` nueva e
 - Organización RescueSync activa y proceso + conector 1.0.8 desplegados en Bonita; token de integración
   (`BONITA_OFFERS_API_TOKEN`) igual en el backend y en el conector.
 - Script ejecutado y dashboard con datos: entrar como `auditor.nacional` y revisar las consultas (hacen falta al menos 5, una por integrante).
-- Una ventana de navegador por rol, ya logueadas. Un caso por preparar de antemano: M1 con la ventana ya vencida y esperando
-  la decisión municipal, así no se espera el timer en vivo.
+- Una ventana de navegador por rol, ya logueadas. El camino feliz (caso 1 del guion) se hace **en vivo** con ventana de 5 min;
+  los casos que sí se preparan antes están en la sección 4 de `GUION-DEMO.md`.
 - Plan B: capturas o video del camino feliz por si Bonita o Render fallan.

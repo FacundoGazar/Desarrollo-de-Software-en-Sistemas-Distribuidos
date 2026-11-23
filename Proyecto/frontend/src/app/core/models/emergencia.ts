@@ -98,7 +98,9 @@ export interface EmergenciaParaLoteResponse {
   /** Hay que volver a registrar porque el SN no habilitó recursos (y no porque el municipio rechazó). */
   sinRecursos?: boolean;
   /** Por qué se canceló el último lote (solo si está cancelado). */
-  motivoLoteCancelado?: 'SIN_RECURSOS' | 'RECHAZO_MUNICIPAL' | null;
+  motivoLoteCancelado?: 'SIN_OFERTAS' | 'SIN_RECURSOS' | 'RECHAZO_MUNICIPAL' | null;
+  /** El último lote sigue ACTIVO pero su ventana venció sin ofertas: el coordinador puede relanzar la convocatoria. */
+  loteVencidoSinOfertas?: boolean;
   actividades: ActividadResponse[];
 }
 

@@ -5,11 +5,16 @@ import { Auth } from '../../../core/services/auth';
 import { Emergencias } from '../../../core/services/emergencias';
 import { EmergenciaTarjeta } from '../../../shared/components/emergencia-tarjeta/emergencia-tarjeta';
 
-/** Una emergencia se puede desglosar si no tiene lote o si el último fue cancelado. */
+/**
+ * Una emergencia se puede desglosar si no tiene lote, si el último fue cancelado o si su ventana venció sin
+ * ofertas (reabrir la convocatoria).
+ */
 export function puedeDesglosar(emergencia: EmergenciaParaLoteResponse): boolean {
   return (
     !emergencia.requiereActualizacion &&
-    (emergencia.estadoLote === null || emergencia.estadoLote === 'CANCELADO')
+    (emergencia.estadoLote === null ||
+      emergencia.estadoLote === 'CANCELADO' ||
+      !!emergencia.loteVencidoSinOfertas)
   );
 }
 
@@ -26,12 +31,15 @@ export class EmergenciasRegion implements OnInit {
   protected readonly region = this.auth.usuario()?.regionNombre ?? null;
   protected readonly puedeDesglosar = puedeDesglosar;
 
-  /** Se vuelve a desglosar una emergencia cuyo lote anterior fue cancelado. */
+  /** Se vuelve a desglosar una emergencia cuyo lote anterior fue cancelado o venció sin ofertas. */
   protected readonly esNuevoDesglose = (e: EmergenciaParaLoteResponse): boolean =>
-    puedeDesglosar(e) && e.estadoLote === 'CANCELADO';
+    puedeDesglosar(e) && e.estadoLote !== null;
 
   /** Explica por qué hay que desglosar de nuevo. */
   protected motivoNuevoDesglose(e: EmergenciaParaLoteResponse): string {
+    if (e.motivoLoteCancelado === 'SIN_OFERTAS' || e.loteVencidoSinOfertas) {
+      return 'El lote anterior se canceló porque la ventana venció sin ofertas. Volvé a desglosar la emergencia.';
+    }
     return e.motivoLoteCancelado === 'SIN_RECURSOS'
       ? 'El Sistema Nacional no habilitó recursos para el lote anterior. Volvé a desglosar la emergencia.'
       : 'El municipio rechazó las ofertas del lote anterior. Volvé a desglosar la emergencia.';
