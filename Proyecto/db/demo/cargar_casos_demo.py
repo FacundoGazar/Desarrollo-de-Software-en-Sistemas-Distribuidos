@@ -18,7 +18,9 @@ Uso:
   python db/demo/cargar_casos_demo.py --paralelo 1 --ventana 90
 
 Los casos F* terminan el proceso completo (alimentan el dashboard). Los X* dejan casos en estados
-intermedios o en caminos alternativos (seguimiento, rechazo, sin recursos).
+intermedios o en caminos alternativos (seguimiento, rechazo, sin recursos). Los D* dejan los casos pre-armados de la
+demo (3, 6, 7a y 7b) esperando la decision del municipio. En la corrida completa se ejecutan al final, despues
+de F* y X*, y todos juntos (tambien se pueden pedir solos: --solo D3 D6 D7A D7B).
 """
 import argparse
 import http.cookiejar
@@ -49,44 +51,60 @@ ACTIVIDADES = [
 
 # Cada oferta: lista de aportes (ong, recurso, cantidad). La primera ONG de la lista es la que la registra.
 CASOS = {
-    "F1": dict(titulo="Camino feliz: alimentos", municipio="La Plata", gravedad="ALTA", zona="Barrio Los Hornos",
+    "F1": dict(titulo="Asistencia alimentaria", descripcion="Anegamiento por desborde del arroyo; familias aisladas sin acceso a alimentos ni agua potable.", municipio="La Plata", gravedad="ALTA", zona="Altos de San Lorenzo",
                lote={"Raciones de alimento": 100, "Agua potable": 1000},
                ofertas=[[("banco", "Raciones de alimento", 100), ("banco", "Agua potable", 1000)]],
                editar_primera=True, decision="aceptar", ejecutar=True),
-    "F2": dict(titulo="Consorcio por niveles", municipio="City Bell", gravedad="MEDIA", zona="Villa Elisa",
+    "F2": dict(titulo="Refuerzo de atención médica", descripcion="Temporal con heridos leves y el centro de salud de la zona desbordado.", municipio="City Bell", gravedad="MEDIA", zona="Gonnet",
                lote={"Paramédicos": 8},
                ofertas=[[("cruzroja", "Paramédicos", 6), ("bomberos", "Paramédicos", 2)]],
                decision="aceptar", ejecutar=True),
-    "F3": dict(titulo="Abrigo", municipio="Berisso", gravedad="CRITICA", zona="Isla Paulino",
+    "F3": dict(titulo="Abrigo para familias evacuadas", descripcion="Crecida del río; familias evacuadas pasan la noche a la intemperie con bajas temperaturas.", municipio="Berisso", gravedad="CRITICA", zona="Isla Paulino",
                lote={"Frazadas": 100, "Carpas": 20},
                ofertas=[[("techo", "Frazadas", 100), ("techo", "Carpas", 20)]],
                decision="aceptar", ejecutar=True),
-    "F4": dict(titulo="Alimentos e higiene", municipio="Lobos", gravedad="BAJA", zona="Barrio Norte",
+    "F4": dict(titulo="Asistencia alimentaria e higiene", descripcion="Caminos rurales inundados; parajes incomunicados sin provisiones ni elementos de higiene.", municipio="Lobos", gravedad="BAJA", zona="Zona Rural",
                lote={"Raciones de alimento": 80, "Kits de higiene": 100},
                ofertas=[[("caritas", "Raciones de alimento", 80), ("caritas", "Kits de higiene", 100)]],
                decision="aceptar", ejecutar=True),
-    "F5": dict(titulo="Rescate", municipio="Quilmes", gravedad="ALTA", zona="Costanera",
+    "F5": dict(titulo="Drenaje y energía de emergencia", descripcion="Inundación costera con sótanos anegados y corte de energía eléctrica en el barrio.", municipio="Quilmes", gravedad="ALTA", zona="Costanera",
                lote={"Bombas de agua": 3, "Generadores eléctricos": 1},
                ofertas=[[("bomberos", "Bombas de agua", 2), ("bomberos", "Generadores eléctricos", 1),
                          ("techo", "Bombas de agua", 1)]],
                decision="aceptar", ejecutar=True),
-    "F6": dict(titulo="Salud", municipio="La Plata", gravedad="MEDIA", zona="Tolosa",
+    "F6": dict(titulo="Atención sanitaria y salubridad", descripcion="Anegamiento con riesgo sanitario; se necesita atención médica y kits de higiene para los vecinos.", municipio="La Plata", gravedad="MEDIA", zona="Tolosa",
                lote={"Kits de higiene": 50, "Médicos": 2},
                ofertas=[[("cruzroja", "Kits de higiene", 50), ("cruzroja", "Médicos", 2)]],
                decision="aceptar", ejecutar=True),
     # Caminos alternativos y estados intermedios
-    "X1": dict(titulo="Queda en monitoreo", municipio="Berisso", gravedad="ALTA", zona="Barrio Obrero",
+    "X1": dict(titulo="Frazadas para evacuados", descripcion="Evacuación de familias por el desborde del canal; faltan frazadas en el centro de evacuación.", municipio="Berisso", gravedad="ALTA", zona="Barrio Obrero",
                lote={"Frazadas": 50},
                ofertas=[[("techo", "Frazadas", 50)]], decision="aceptar", ejecutar=False),
-    "X2": dict(titulo="Rechazo municipal", municipio="Lobos", gravedad="MEDIA", zona="Barrio Sur",
+    "X2": dict(titulo="Carpas para refugio temporal", descripcion="Vientos fuertes dejaron viviendas sin techo; se necesita refugio temporal para las familias.", municipio="Lobos", gravedad="MEDIA", zona="Barrio Sur",
                lote={"Carpas": 30},
                ofertas=[[("techo", "Carpas", 30)]], decision="rechazar", ejecutar=False),
-    "X3": dict(titulo="Sin recursos (sin certificación)", municipio="Quilmes", gravedad="BAJA", zona="Barrio Centro",
+    "X3": dict(titulo="Kits de higiene para evacuados", descripcion="Inundación en Bernal Oeste; familias evacuadas sin elementos de higiene personal.", municipio="Quilmes", gravedad="BAJA", zona="Bernal Oeste",
                lote={"Kits de higiene": 50},
                ofertas=[[("techo", "Kits de higiene", 50)]], decision=None, ejecutar=False, espera="sin_recursos"),
-    "X4": dict(titulo="Sin ofertas", municipio="City Bell", gravedad="BAJA", zona="Barrio Parque",
+    "X4": dict(titulo="Asistencia alimentaria", descripcion="Corte prolongado de servicios en Barrio Parque; familias que necesitan alimentos hasta que se normalice la zona.", municipio="City Bell", gravedad="BAJA", zona="Barrio Parque",
                lote={"Raciones de alimento": 30},
                ofertas=[], decision=None, ejecutar=False, espera="sin_ofertas"),
+    # Casos pre-armados para la parte 2 de la demo (GUION-DEMO.md, seccion 5): se detienen con las ofertas ya
+    # validadas por el SN, esperando la decision del municipio (nadie acepta ni rechaza).
+    # D3 = caso 3 (cobertura parcial), D6 = caso 6 (rechazo), D7A y D7B = caso 7 (concurrencia por los medicos).
+    # Correr D7A y D7B juntos (--paralelo 2 o mas) para que cierren al mismo tiempo.
+    "D3": dict(titulo="Evacuación Barrio Norte", descripcion="Desborde de laguna en Barrio Norte; familias aisladas que necesitan ser evacuadas con botes de rescate.", municipio="Lobos", gravedad="MEDIA", zona="Barrio Norte",
+               lote={"Botes de rescate": 10},
+               ofertas=[[("bomberos", "Botes de rescate", 6)]], decision=None, ejecutar=False, espera="decision"),
+    "D6": dict(titulo="Abrigo Villa Elisa", descripcion="Temporal que voló techos de viviendas en Villa Elisa; familias sin refugio.", municipio="City Bell", gravedad="MEDIA", zona="Villa Elisa",
+               lote={"Carpas": 50},
+               ofertas=[[("techo", "Carpas", 50)]], decision=None, ejecutar=False, espera="decision"),
+    "D7A": dict(titulo="Refuerzo médico Barrio Centro", descripcion="Inundación con numerosos heridos en Barrio Centro; el hospital local necesita refuerzo de médicos.", municipio="Quilmes", gravedad="MEDIA", zona="Barrio Centro",
+                lote={"Médicos": 6},
+                ofertas=[[("cruzroja", "Médicos", 6)]], decision=None, ejecutar=False, espera="decision"),
+    "D7B": dict(titulo="Refuerzo médico Barrio Sur", descripcion="Inundación con numerosos heridos en Barrio Sur; el hospital local necesita refuerzo de médicos.", municipio="Berisso", gravedad="MEDIA", zona="Barrio Sur",
+                lote={"Médicos": 6},
+                ofertas=[[("cruzroja", "Médicos", 6)]], decision=None, ejecutar=False, espera="decision"),
 }
 
 imprimir = threading.Lock()
@@ -164,7 +182,7 @@ def correr_caso(ctx, cid, c):
     # 1) Alta de emergencia (inicia el caso en Bonita)
     em = municipal.pedir("POST", "/api/emergencias", {
         "nivelGravedad": c["gravedad"], "zonaAfectada": c["zona"],
-        "descripcion": f"[demo {cid}] {c['titulo']} en {c['zona']}", "actividades": ACTIVIDADES})
+        "descripcion": f"[demo {cid}] {c['descripcion']}", "actividades": ACTIVIDADES})
     eid = em["id"]
     log(cid, f"emergencia {eid} registrada ({c['municipio']}, {c['gravedad']}), caso Bonita {em.get('bonitaCaseId')}")
 
@@ -222,6 +240,8 @@ def correr_caso(ctx, cid, c):
     esperar("recursos habilitados por el SN",
             lambda: municipal.pedir("GET", f"/api/emergencias/{eid}/recursos-aceptados").get("puedeDecidir"), 240)
     log(cid, "el SN habilitó recursos; el municipio puede decidir")
+    if espera == "decision":
+        return "esperando la decisión del municipio"
 
     # 5) Decisión municipal
     if c["decision"] == "rechazar":
@@ -312,8 +332,16 @@ def main():
             log(cid, f"ERROR: {e}")
 
     inicio = time.time()
-    with ThreadPoolExecutor(max_workers=max(1, a.paralelo)) as pool:
-        list(pool.map(tarea, elegidos))
+    # Primero F* y X* (terminan y devuelven el stock); recien despues los D*, todos juntos: reservan stock
+    # (medicos, carpas, botes) hasta que alguien decida, y 7a y 7b tienen que cerrar al mismo tiempo.
+    primeros = [c for c in elegidos if not c.startswith("D")]
+    pre_armados = [c for c in elegidos if c.startswith("D")]
+    if primeros:
+        with ThreadPoolExecutor(max_workers=max(1, a.paralelo)) as pool:
+            list(pool.map(tarea, primeros))
+    if pre_armados:
+        with ThreadPoolExecutor(max_workers=len(pre_armados)) as pool:
+            list(pool.map(tarea, pre_armados))
 
     print(f"\nResumen ({(time.time() - inicio) / 60:.1f} min):")
     for cid in elegidos:
