@@ -70,6 +70,14 @@ public class Lote {
     @Builder.Default
     private List<ItemLote> items = new ArrayList<>();
 
+    /**
+     * Cancelado porque la ventana venció sin ofertas: no pasó por la validación del SN (que en "sin recursos" deja
+     * fechaDecisionMunicipal) ni por la decisión municipal (que en un rechazo deja decisionMunicipal = false).
+     */
+    public boolean canceladoSinOfertas() {
+        return estado == EstadoLote.CANCELADO && decisionMunicipal == null && fechaDecisionMunicipal == null;
+    }
+
     public void agregarItem(ItemLote item) {
         items.add(item);
         item.setLote(this);

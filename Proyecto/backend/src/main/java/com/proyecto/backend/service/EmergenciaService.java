@@ -199,20 +199,40 @@ public class EmergenciaService {
     }
 
     private EmergenciaParaLoteResponse conUltimoLote(Emergencia emergencia) {
-        return emergenciaMapper.toParaLoteResponse(
-                emergencia,
-                loteRepository.findFirstByEmergenciaIdOrderByIdDesc(emergencia.getId()));
+        var ultimoLote = loteRepository.findFirstByEmergenciaIdOrderByIdDesc(emergencia.getId());
+        boolean vencidoSinOfertas = ultimoLote
+                .map(lote -> LoteService.vencioSinOfertas(lote, ofertaRepository, LocalDateTime.now()))
+                .orElse(false);
+        return emergenciaMapper.toParaLoteResponse(emergencia, ultimoLote, vencidoSinOfertas);
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Ofertas que Bonita pide al vencer la ventana ("Obtener ofertas"). Si no hay ninguna, Bonita toma la rama
+     * "No" de "¿Tiene 1 o más ofertas?" y devuelve el caso a "Desglosar": el lote se cancela acá mismo para que el
+     * coordinador lo vea cancelado por falta de ofertas. Un reintento de Bonita sobre ese lote devuelve la lista vacía.
+     */
+    @Transactional
     public OfertasConsolidadasResponse obtenerOfertasConsolidadas(Long emergenciaId) {
         emergenciaRepository.findById(emergenciaId)
             .orElseThrow(() -> new RecursoNoEncontradoException("No existe la emergencia " + emergenciaId));
 
-        Lote lote = loteRepository.findFirstByEmergenciaIdAndEstado(emergenciaId, EstadoLote.ACTIVO)
+        Lote lote = loteRepository.findFirstByEmergenciaIdOrderByIdDesc(emergenciaId)
+                .filter(l -> l.getEstado() == EstadoLote.ACTIVO || l.canceladoSinOfertas())
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe un lote activo para la emergencia " + emergenciaId));
 
+        if (lote.canceladoSinOfertas()) {
+            return new OfertasConsolidadasResponse(emergenciaId, lote.getId(), List.of());
+        }
+
         List<Oferta> ofertas = ofertaRepository.findOfertasConsolidadas(emergenciaId);
+
+        if (ofertas.isEmpty() && lote.getFechaCierreOfertas() != null
+                && !lote.getFechaCierreOfertas().isAfter(LocalDateTime.now())) {
+            lote.setEstado(EstadoLote.CANCELADO);
+            loteRepository.save(lote);
+            log.info("Lote cancelado: la ventana venció sin ofertas. emergenciaId={}, loteId={}",
+                    emergenciaId, lote.getId());
+        }
 
         List<OfertasConsolidadasResponse.OfertaConsolidadaResponse> ofertasConsolidadas =
                 ofertas.stream()

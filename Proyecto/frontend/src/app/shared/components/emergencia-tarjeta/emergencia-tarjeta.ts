@@ -61,9 +61,17 @@ export class EmergenciaTarjeta {
   );
   /** Lote cancelado y ya sin nada pendiente del municipio: lo que falta es publicar un lote nuevo. */
   private readonly faltaNuevoLote = computed(
-    () => this.emergencia().estadoLote === 'CANCELADO' && !this.emergencia().requiereActualizacion,
+    () =>
+      (this.emergencia().estadoLote === 'CANCELADO' || !!this.emergencia().loteVencidoSinOfertas) &&
+      !this.emergencia().requiereActualizacion,
+  );
+  /** La ventana del último lote venció sin ofertas (ya cancelado, o a punto de cancelarse cuando Bonita lo procese). */
+  private readonly sinOfertas = computed(
+    () =>
+      this.emergencia().motivoLoteCancelado === 'SIN_OFERTAS' || !!this.emergencia().loteVencidoSinOfertas,
   );
   protected readonly estadoLoteLabel = computed(() => {
+    if (this.sinOfertas()) return 'Lote cancelado: sin ofertas';
     if (this.faltaNuevoLote()) return 'Falta nuevo lote';
     const estado = this.emergencia().estadoLote;
     return estado ? ESTADO_LOTE_LABEL[estado] : 'Sin lote';

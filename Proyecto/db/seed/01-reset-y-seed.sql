@@ -106,17 +106,24 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_ong_codigo ON ong (codigo);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_ong_bonita_group_path ON ong (bonita_group_path);
 
 -- 3) Inventario (ong_id, recurso_id, cantidad_disponible)
+-- IMPORTANTE: tiene que coincidir con INVENTARIO de DatosIniciales.java del Sistema Nacional (API-Nacional).
+-- Pensado para la demo (ver db/demo/CASOS-DEMO.md): alcanza para el camino feliz con stock de sobra,
+-- y deja a propósito tres límites para los caminos alternativos:
+--   * Paramédicos: Cruz Roja 20 + Bomberos 10 (el consorcio se arma con los dos).
+--   * Botes de rescate: solo Bomberos, 6 (un lote de 10 queda con cobertura parcial).
+--   * Kits de higiene de Techo: la ONG tiene stock pero el SN NO la habilita en SALUD (camino "sin recursos").
 INSERT INTO inventario_ong (ong_id, recurso_id, cantidad_disponible) VALUES
-  (1,2,10),(1,3,200),          -- Cruz Roja: paramédicos, frazadas
-  (2,1,800),(2,3,150),         -- Cáritas: raciones, frazadas
-  (3,2,6),(3,4,4),             -- Bomberos: paramédicos, bombas de agua
+  (1,2,20),(1,3,200),          -- Cruz Roja: paramédicos, frazadas
+  (2,1,1000),(2,3,150),        -- Cáritas: raciones, frazadas
+  (3,2,10),(3,4,8),            -- Bomberos: paramédicos, bombas de agua
   (4,1,1500),                  -- Banco de Alimentos: raciones
-  (5,3,300),(5,4,2),           -- Techo: frazadas, bombas de agua
-  (1,8,500),(1,10,4),          -- Cruz Roja: kits de higiene, médicos
+  (5,3,300),(5,4,4),           -- Techo: frazadas, bombas de agua
+  (1,8,500),(1,10,8),          -- Cruz Roja: kits de higiene, médicos
   (2,5,20000),(2,8,800),       -- Cáritas: agua potable, kits de higiene
   (3,7,6),(3,9,5),             -- Bomberos: botes de rescate, generadores
   (4,5,30000),                 -- Banco de Alimentos: agua potable
-  (5,6,80),(5,9,3);            -- Techo: carpas, generadores
+  (5,6,100),(5,9,3),           -- Techo: carpas, generadores
+  (5,8,200);                   -- Techo: kits de higiene (sin certificación SALUD en el SN)
 
 -- 4) Emergencias y lotes: SIN datos de ejemplo. Cada emergencia necesita su caso en Bonita
 -- (bonita_case_id), así que se crean desde la app (municipal -> coordinador), no desde el seed.

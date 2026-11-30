@@ -272,4 +272,54 @@ class EmergenciaServiceTest {
         assertThatThrownBy(() -> emergenciaService.obtenerDetalle(20L, coordinador))
                 .isInstanceOf(AccesoDenegadoException.class);
     }
+
+    private com.proyecto.backend.model.Lote loteActivo(LocalDateTime cierre) {
+        var lote = new com.proyecto.backend.model.Lote();
+        lote.setId(40L);
+        lote.setEstado(com.proyecto.backend.model.EstadoLote.ACTIVO);
+        lote.setFechaCierreOfertas(cierre);
+        return lote;
+    }
+
+    @Test
+    void siLaVentanaVencioSinOfertasCancelaElLoteAlEntregarleElConsolidadoABonita() {
+        var lote = loteActivo(LocalDateTime.now().minusMinutes(1));
+        when(emergenciaRepository.findById(30L)).thenReturn(Optional.of(new Emergencia()));
+        when(loteRepository.findFirstByEmergenciaIdOrderByIdDesc(30L)).thenReturn(Optional.of(lote));
+        when(ofertaRepository.findOfertasConsolidadas(30L)).thenReturn(List.of());
+
+        var respuesta = emergenciaService.obtenerOfertasConsolidadas(30L);
+
+        assertThat(respuesta.loteId()).isEqualTo(40L);
+        assertThat(respuesta.ofertas()).isEmpty();
+        assertThat(lote.getEstado()).isEqualTo(com.proyecto.backend.model.EstadoLote.CANCELADO);
+        assertThat(lote.canceladoSinOfertas()).isTrue();
+        verify(loteRepository).save(lote);
+    }
+
+    @Test
+    void unReintentoDeBonitaSobreElLoteCanceladoSinOfertasDevuelveLaListaVacia() {
+        var lote = loteActivo(LocalDateTime.now().minusMinutes(1));
+        lote.setEstado(com.proyecto.backend.model.EstadoLote.CANCELADO);
+        when(emergenciaRepository.findById(30L)).thenReturn(Optional.of(new Emergencia()));
+        when(loteRepository.findFirstByEmergenciaIdOrderByIdDesc(30L)).thenReturn(Optional.of(lote));
+
+        var respuesta = emergenciaService.obtenerOfertasConsolidadas(30L);
+
+        assertThat(respuesta.ofertas()).isEmpty();
+        verify(ofertaRepository, never()).findOfertasConsolidadas(any());
+    }
+
+    @Test
+    void conLaVentanaTodaviaAbiertaNoCancelaElLote() {
+        var lote = loteActivo(LocalDateTime.now().plusMinutes(5));
+        when(emergenciaRepository.findById(30L)).thenReturn(Optional.of(new Emergencia()));
+        when(loteRepository.findFirstByEmergenciaIdOrderByIdDesc(30L)).thenReturn(Optional.of(lote));
+        when(ofertaRepository.findOfertasConsolidadas(30L)).thenReturn(List.of());
+
+        emergenciaService.obtenerOfertasConsolidadas(30L);
+
+        assertThat(lote.getEstado()).isEqualTo(com.proyecto.backend.model.EstadoLote.ACTIVO);
+        verify(loteRepository, never()).save(any());
+    }
 }

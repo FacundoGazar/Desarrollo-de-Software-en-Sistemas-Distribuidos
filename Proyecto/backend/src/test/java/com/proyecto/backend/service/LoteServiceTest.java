@@ -12,6 +12,7 @@ import com.proyecto.backend.mapper.ItemLoteMapper;
 import com.proyecto.backend.mapper.LoteMapper;
 import com.proyecto.backend.model.Emergencia;
 import com.proyecto.backend.model.EstadoLote;
+import com.proyecto.backend.model.EstadoOferta;
 import com.proyecto.backend.model.Lote;
 import com.proyecto.backend.model.Municipio;
 import com.proyecto.backend.model.NivelGravedad;
@@ -137,6 +138,46 @@ class LoteServiceTest {
         assertThatThrownBy(() ->
                 loteService.publicarLote(7L, request(ahora, ahora.plusDays(1)), coordinadorDeRegion(REGION_ID), session)
         ).isInstanceOf(ReglaNegocioException.class);
+    }
+
+    private Lote loteActivoConVentanaCerrada() {
+        Lote anterior = new Lote();
+        anterior.setId(5L);
+        anterior.setEstado(EstadoLote.ACTIVO);
+        anterior.setFechaCierreOfertas(LocalDateTime.now().minusMinutes(5));
+        return anterior;
+    }
+
+    @Test
+    void relanzaLaConvocatoriaSiElLoteAnteriorVencioSinOfertas() {
+        emergenciaYRecursoExisten();
+        Lote anterior = loteActivoConVentanaCerrada();
+        when(loteRepository.findFirstByEmergenciaIdOrderByIdDesc(7L)).thenReturn(Optional.of(anterior));
+        when(ofertaRepository.existsByLoteIdAndEstadoNot(5L, EstadoOferta.ELIMINADA)).thenReturn(false);
+        when(bonitaClient.buscarTareaPendiente(session, "caso-7", LoteService.TAREA_DESGLOSAR_LOTES))
+                .thenReturn("tarea-9");
+        LocalDateTime apertura = LocalDateTime.now().plusMinutes(1);
+
+        loteService.publicarLote(7L, request(apertura, apertura.plusMinutes(5)), coordinadorDeRegion(REGION_ID), session);
+
+        assertThat(anterior.getEstado()).isEqualTo(EstadoLote.CANCELADO);
+        verify(loteRepository).saveAndFlush(anterior);
+        verify(bonitaClient).ejecutarTarea(eq(session), eq("tarea-9"), any());
+    }
+
+    @Test
+    void noRelanzaSiElLoteVencidoTieneOfertas() {
+        when(emergenciaRepository.bloquearPorId(7L)).thenReturn(Optional.of(emergencia));
+        Lote anterior = loteActivoConVentanaCerrada();
+        when(loteRepository.findFirstByEmergenciaIdOrderByIdDesc(7L)).thenReturn(Optional.of(anterior));
+        when(ofertaRepository.existsByLoteIdAndEstadoNot(5L, EstadoOferta.ELIMINADA)).thenReturn(true);
+        LocalDateTime apertura = LocalDateTime.now().plusMinutes(1);
+
+        assertThatThrownBy(() -> loteService.publicarLote(7L,
+                request(apertura, apertura.plusMinutes(5)), coordinadorDeRegion(REGION_ID), session))
+                .isInstanceOf(ReglaNegocioException.class);
+        assertThat(anterior.getEstado()).isEqualTo(EstadoLote.ACTIVO);
+        verify(loteRepository, never()).save(any());
     }
 
     @Test

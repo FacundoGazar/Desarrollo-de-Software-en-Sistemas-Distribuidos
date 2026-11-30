@@ -23,6 +23,8 @@ public record EmergenciaParaLoteResponse(
         boolean sinRecursos,
         // Solo si el último lote está cancelado: SIN_RECURSOS (el SN no habilitó nada) o RECHAZO_MUNICIPAL
         String motivoLoteCancelado,
+        // true si el último lote sigue ACTIVO pero su ventana venció sin ofertas: el coordinador puede relanzar
+        boolean loteVencidoSinOfertas,
         List<ActividadResponse> actividades
 ) {
 }

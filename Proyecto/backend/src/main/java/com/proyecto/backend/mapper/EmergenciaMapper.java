@@ -43,6 +43,13 @@ public class EmergenciaMapper {
     public EmergenciaParaLoteResponse toParaLoteResponse(
             Emergencia emergencia,
             Optional<Lote> ultimoLote) {
+        return toParaLoteResponse(emergencia, ultimoLote, false);
+    }
+
+    public EmergenciaParaLoteResponse toParaLoteResponse(
+            Emergencia emergencia,
+            Optional<Lote> ultimoLote,
+            boolean loteVencidoSinOfertas) {
 
         List<ActividadResponse> actividades = emergencia.getActividades().stream()
                 .map(this::toActividadResponse)
@@ -63,14 +70,17 @@ public class EmergenciaMapper {
                 emergencia.isRequiereActualizacion() && ultimoLote.map(l -> l.getEstado() == EstadoLote.CANCELADO
                         && l.getDecisionMunicipal() == null).orElse(false),
                 motivoLoteCancelado(ultimoLote),
+                loteVencidoSinOfertas,
                 actividades
         );
     }
 
-    // Un lote se cancela porque el SN no habilitó recursos (no hay decisión municipal) o porque el municipio rechazó
+    // Un lote se cancela porque la ventana venció sin ofertas, porque el SN no habilitó recursos (no hay decisión
+    // municipal) o porque el municipio rechazó
     private String motivoLoteCancelado(Optional<Lote> ultimoLote) {
         return ultimoLote.filter(l -> l.getEstado() == EstadoLote.CANCELADO)
-                .map(l -> l.getDecisionMunicipal() == null ? "SIN_RECURSOS" : "RECHAZO_MUNICIPAL")
+                .map(l -> l.canceladoSinOfertas() ? "SIN_OFERTAS"
+                        : l.getDecisionMunicipal() == null ? "SIN_RECURSOS" : "RECHAZO_MUNICIPAL")
                 .orElse(null);
     }
 
